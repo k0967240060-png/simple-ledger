@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>簡易記帳</title>
+  <style>
+    body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;margin:0;background:#f6f7fb;}
+    .wrap{max-width:720px;margin:24px auto;padding:16px;}
+    .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.06);margin-bottom:12px;}
+    h1{font-size:20px;margin:0 0 8px;}
+    label{display:block;font-size:13px;margin:10px 0 6px;color:#333;}
+    input,select,button{width:100%;padding:10px 12px;border:1px solid #d8dbe6;border-radius:10px;font-size:14px;box-sizing:border-box;}
+    button{border:0;background:#1f6feb;color:#fff;font-weight:600;cursor:pointer;}
+    button.secondary{background:#eef1f7;color:#111;border:1px solid #d8dbe6;}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .mini{font-size:12px;color:#555;margin-top:6px;}
+    .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+    .pill{background:#f2f5ff;border:1px solid #d9e2ff;border-radius:12px;padding:10px;}
+    .pill b{display:block;font-size:14px;margin-bottom:2px;}
+    table{width:100%;border-collapse:collapse;font-size:14px;}
+    th,td{padding:10px 6px;border-bottom:1px solid #eef1f7;text-align:left;}
+    .right{text-align:right;}
+    .danger{color:#c62828;font-weight:700;}
+    .ok{color:#1b7f3a;font-weight:700;}
+    .hide{display:none;}
+    .topbar{display:flex;gap:10px;align-items:center;justify-content:space-between;}
+    .topbar small{color:#666;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- Login -->
+    <div id="loginCard" class="card">
+      <h1>🔐 記帳登入</h1>
+      <div class="mini">預設密碼：<b>1234</b>（可登入後修改）</div>
+      <label>密碼</label>
+      <input id="pw" type="password" placeholder="輸入密碼" />
+      <div style="height:10px"></div>
+      <button id="loginBtn">登入</button>
+      <div id="loginMsg" class="mini danger" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- App -->
+    <div id="app" class="hide">
+
+      <div class="card">
+        <div class="topbar">
+          <h1 style="margin:0;">💰 簡易記帳</h1>
+          <small id="monthLabel"></small>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>本月預算（支出上限）</label>
+            <input id="budget" type="number" min="0" step="1" placeholder="例如 12000" />
+          </div>
+          <div style="display:flex;gap:10px;align-items:end;">
+            <button id="saveBudgetBtn">儲存預算</button>
+          </div>
+        </div>
+
+        <div class="stats" style="margin-top:12px;">
+          <div class="pill"><b>本月收入</b><div id="sumIncome">0</div></div>
+          <div class="pill"><b>本月支出</b><div id="sumExpense">0</div></div>
+          <div class="pill"><b>本月結餘</b><div id="sumNet">0</div></div>
+        </div>
+
+        <div class="mini" id="budgetHint" style="margin-top:10px;"></div>
+
+        <div style="display:flex;gap:10px;margin-top:12px;">
+          <button class="secondary" id="exportBtn">匯出 CSV</button>
+          <button class="secondary" id="logoutBtn">登出</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h1>➕ 新增一筆</h1>
+        <div class="row">
+          <div>
+            <label>日期</label>
+            <input id="date" type="date" />
+          </div>
+          <div>
+            <label>類型</label>
+            <select id="type">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>分類</label>
+            <select id="cat">
+              <option>餐飲</option>
+              <option>交通</option>
+              <option>娛樂</option>
+              <option>購物</option>
+              <option>學習</option>
+              <option>生活</option>
+              <option>其他</option>
+            </select>
+          </div>
+          <div>
+            <label>金額</label>
+            <input id="amount" type="number" min="0" step="1" placeholder="例如 120" />
+          </div>
+        </div>
+
+        <label>備註（可空白）</label>
+        <input id="note" type="text" placeholder="例如 午餐、捷運、書本..." />
+
+        <div style="height:10px"></div>
+        <button id="addBtn">新增</button>
+        <div id="addMsg" class="mini danger" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h1>📒 本月明細</h1>
+        <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>類型</th>
+                <th>分類</th>
+                <th class="right">金額</th>
+                <th>備註</th>
+                <th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="mini" style="margin-top:8px;">提示：資料存在你的瀏覽器（localStorage）。換電腦/清除瀏覽器資料就會不見。</div>
+      </div>
+
+      <div class="card">
+        <h1>🔑 修改密碼</h1>
+        <label>新密碼</label>
+        <input id="newPw" type="password" placeholder="至少 4 碼比較好" />
+        <div style="height:10px"></div>
+        <button class="secondary" id="changePwBtn">修改</button>
+        <div id="pwMsg" class="mini" style="margin-top:10px;"></div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  // ====== Storage Keys ======
+  const K = {
+    pw: "ledger_pw",
+    budget: "ledger_budget",
+    items: "ledger_items"
+  };
+
+  // 初始密碼：1234（第一次使用才會寫入）
+  if (!localStorage.getItem(K.pw)) localStorage.setItem(K.pw, "1234");
+
+  const $ = (id)=>document.getElementById(id);
+
+  // ====== Helpers ======
+  const todayStr = ()=> {
+    const d = new Date();
+    const m = String(d.getMonth()+1).padStart(2,"0");
+    const day = String(d.getDate()).padStart(2,"0");
+    return `${d.getFullYear()}-${m}-${day}`;
+  };
+  const monthKey = (dateStr)=>{
+    const d = dateStr ? new Date(dateStr) : new Date();
+    const m = String(d.getMonth()+1).padStart(2,"0");
+    return `${d.getFullYear()}-${m}`;
+  };
+  const fmt = (n)=> Number(n||0).toLocaleString("zh-Hant");
+  const loadItems = ()=> JSON.parse(localStorage.getItem(K.items) || "[]");
+  const saveItems = (items)=> localStorage.setItem(K.items, JSON.stringify(items));
+
+  function setMonthLabel(){
+    const mk = monthKey();
+    $("monthLabel").textContent = `月份：${mk}`;
+  }
+
+  // ====== Login ======
+  function showApp(){
+    $("loginCard").classList.add("hide");
+    $("app").classList.remove("hide");
+    setMonthLabel();
+    initDefaults();
+    render();
+  }
+
+  $("loginBtn").addEventListener("click", ()=>{
+    const input = $("pw").value.trim();              // ← 常見 bug：忘了 trim
+    const real = (localStorage.getItem(K.pw) || "").trim();
+    if (input === real && input.length > 0){
+      $("loginMsg").textContent = "";
+      showApp();
+      $("pw").value = "";
+    } else {
+      $("loginMsg").textContent = "密碼錯誤，請再試一次。";
+    }
+  });
+
+  // Enter to login
+  $("pw").addEventListener("keydown", (e)=>{
+    if(e.key === "Enter") $("loginBtn").click();
+  });
+
+  $("logoutBtn").addEventListener("click", ()=>{
+    $("app").classList.add("hide");
+    $("loginCard").classList.remove("hide");
+  });
+
+  // ====== Budget ======
+  function initDefaults(){
+    $("date").value = todayStr();
+    const b = localStorage.getItem(K.budget);
+    $("budget").value = b ? Number(b) : "";
+  }
+
+  $("saveBudgetBtn").addEventListener("click", ()=>{
+    const b = Number($("budget").value || 0);
+    localStorage.setItem(K.budget, String(b));
+    render();
+    alert("已儲存本月預算！");
+  });
+
+  // ====== Add item ======
+  $("addBtn").addEventListener("click", ()=>{
+    $("addMsg").textContent = "";
+    const date = $("date").value || todayStr();
+    const type = $("type").value;
+    const cat = $("cat").value;
+    const amount = Number($("amount").value);
+    const note = $("note").value.trim();
+
+    if (!amount || amount <= 0){
+      $("addMsg").textContent = "金額請輸入大於 0 的數字。";
+      return;
+    }
+
+    const items = loadItems();
+    items.push({
+      id: crypto.randomUUID(),
+      date, type, cat, amount, note
+    });
+    saveItems(items);
+
+    $("amount").value = "";
+    $("note").value = "";
+    render();
+  });
+
+  // ====== Render ======
+  function render(){
+    const mk = monthKey();
+    const items = loadItems().filter(x => monthKey(x.date) === mk);
+
+    let income = 0, expense = 0;
+    for (const x of items){
+      if (x.type === "income") income += Number(x.amount||0);
+      else expense += Number(x.amount||0);
+    }
+    const net = income - expense;
+
+    $("sumIncome").textContent = fmt(income);
+    $("sumExpense").textContent = fmt(expense);
+    $("sumNet").textContent = fmt(net);
+    $("sumNet").className = net >= 0 ? "ok" : "danger";
+
+    // Budget hint + alert
+    const budget = Number(localStorage.getItem(K.budget) || 0);
+    if (budget > 0){
+      const remain = budget - expense;
+      if (remain < 0){
+        $("budgetHint").innerHTML = `⚠️ 你已超出預算：<span class="danger">${fmt(-remain)}</span>`;
+        // 只在剛超過時提醒（避免一直跳）
+        const flagKey = "ledger_budget_over_" + mk;
+        if (!localStorage.getItem(flagKey)){
+          alert("⚠️ 本月支出已超過預算！");
+          localStorage.setItem(flagKey, "1");
+        }
+      } else {
+        $("budgetHint").innerHTML = `剩餘預算：<span class="ok">${fmt(remain)}</span>`;
+        // 若回到未超過（例如刪除），允許之後再提醒
+        localStorage.removeItem("ledger_budget_over_" + mk);
+      }
+    } else {
+      $("budgetHint").textContent = "（尚未設定預算）";
+    }
+
+    // Table
+    const tbody = $("rows");
+    tbody.innerHTML = "";
+    const sorted = items.slice().sort((a,b)=> (a.date < b.date ? 1 : -1));
+    for (const x of sorted){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${x.date}</td>
+        <td>${x.type === "income" ? "收入" : "支出"}</td>
+        <td>${x.cat}</td>
+        <td class="right">${fmt(x.amount)}</td>
+        <td>${(x.note || "").replaceAll("<","&lt;")}</td>
+        <td class="right">
+          <button class="secondary" data-del="${x.id}" style="padding:6px 10px;border-radius:10px;">刪除</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    // Delete handlers
+    tbody.querySelectorAll("button[data-del]").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const id = btn.getAttribute("data-del");
+        const all = loadItems();
+        const next = all.filter(x => x.id !== id);
+        saveItems(next);
+        render();
+      });
+    });
+  }
+
+  // ====== Change password ======
+  $("changePwBtn").addEventListener("click", ()=>{
+    const np = $("newPw").value.trim();
+    if (np.length < 4){
+      $("pwMsg").textContent = "新密碼至少 4 碼。";
+      $("pwMsg").className = "mini danger";
+      return;
+    }
+    localStorage.setItem(K.pw, np);
+    $("newPw").value = "";
+    $("pwMsg").textContent = "✅ 已修改密碼（下次登入請用新密碼）。";
+    $("pwMsg").className = "mini ok";
+  });
+
+  // ====== Export CSV ======
+  $("exportBtn").addEventListener("click", ()=>{
+    const mk = monthKey();
+    const items = loadItems().filter(x => monthKey(x.date) === mk);
+
+    const header = ["date","type","category","amount","note"];
+    const lines = [header.join(",")];
+    for (const x of items){
+      const row = [
+        x.date,
+        x.type,
+        x.cat,
+        String(x.amount),
+        `"${String(x.note||"").replaceAll('"','""')}"`
+      ];
+      lines.push(row.join(","));
+    }
+    const blob = new Blob([lines.join("\n")], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ledger_${mk}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+</script>
+</body>
+</html>
